@@ -1,0 +1,17 @@
+*.tar.gz
+*__pycache__*
+*.pyc
+*.log
+.vscode
+build/*
+build_unittests/*
+dist/*
+swig/src/DfiiBridge_wrap.cpp
+swig/src/DfiiBridge_wrap.h
+swig/src/DfiiBridgeCore.py
+DfiiBridge.egg-info/
+*egg*
+*.so
+ext_packages
+.test
+.tox
