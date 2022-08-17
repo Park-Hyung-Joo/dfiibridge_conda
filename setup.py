@@ -53,7 +53,7 @@ class BuildPy(build_py):
         """
         require_download = False
      
-        libs_stdout = subprocess.run(["gcc", "-lzmq"], stdout=subprocess.PIPE).stdout
+        libs_stdout = subprocess.run(["gcc", "-lzmq"], stderr=subprocess.PIPE).stderr
 
         if "cannot find -lzmq" not in libs_stdout.decode():
             print("Libzmq is already installed. I'll link to it.")

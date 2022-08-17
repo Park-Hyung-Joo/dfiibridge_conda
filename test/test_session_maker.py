@@ -6,7 +6,7 @@ import tempfile
 import os
 from DfiiBridge import VirtuosoSessionManager
 from DfiiBridgeCore import Session
-from DfiiBridgeSkill import SessionMaker, DfiiBridgeServerNotStartedException, TimeoutException, skill
+from DfiiBridgeServer import SessionMaker, DfiiBridgeServerNotStartedException, TimeoutException, skill
 from helpers import MockedProcess
 
 
