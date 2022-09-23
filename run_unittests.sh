@@ -1,4 +1,4 @@
-#!/usr/bin/bash
+#!/usr/bin/env bash
 
 export CC=`which gcc`
 export CXX=`which g++`
@@ -13,13 +13,16 @@ echo "Build C++ unit tests in " $BUILD_DIR
 
 mkdir -p $BUILD_DIR
 cd $BUILD_DIR
-cmake ..
+cmake ../test/cpp_tests
 make -j4
 
-UNIT_TEST=test/cpp_tests/DfiiBridgeCore_test
+pwd
+ls -lah .
+
+UNIT_TEST=DfiiBridgeCore_test
 if [ -z $UNIT_TEST ]; then
     echo "$UNIT_TEST does not exist."
     exit 1
 fi
 
-$UNIT_TEST
+./$UNIT_TEST
