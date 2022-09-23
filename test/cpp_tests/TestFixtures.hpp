@@ -40,10 +40,17 @@ class DfiiBrigdeTestFixture : public ::testing::Test
       tmpDirPath({fs::temp_directory_path() /= std::tmpnam(nullptr)}),
       dummySession("Dummy", 13, "noKey")
     {
-
         char hostname[HOST_NAME_MAX];
-        gethostname(hostname, HOST_NAME_MAX);
-        cCurrentHost = hostname;
+        int result = gethostname(hostname, HOST_NAME_MAX);
+        if (result!=0)
+        {
+            // In Docker containern gethostname will fail -> we need a fallback solution
+            if(const char* hostname_env = std::getenv("HOSTNAME"))
+                cCurrentHost = hostname_env;
+            else
+                throw std::runtime_error("Could not retrieve hostname!");
+        }else
+            cCurrentHost = hostname;
 
         if (!fs::exists(tmpDirPath))
         {

@@ -15,3 +15,6 @@ DfiiBridge.egg-info/
 ext_packages
 .test
 .tox
+test.xml
+coverage.xml
+.coverage

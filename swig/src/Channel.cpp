@@ -114,7 +114,14 @@ std::string Channel::get_hostname()
     char hostname[DFIIBRIDGE_HOST_NAME_MAX];
     int result = gethostname(hostname, DFIIBRIDGE_HOST_NAME_MAX);
     if (result!=0)
+    {
+        // In Docker containern gethostname will fail -> we need a fallback solution
+        if(const char* hostname_env = std::getenv("HOSTNAME"))
+            return hostname_env;
+
         throw std::runtime_error("Could not retrieve hostname!");
+    }
+
     return hostname;
 }
 

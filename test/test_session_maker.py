@@ -1,14 +1,19 @@
-import pytest
-import subprocess
-from unittest import mock
-from traceability_report import verifies_tickets
-import tempfile
 import os
+import subprocess
+import tempfile
+from unittest import mock
+
+import pkg_resources
+import pytest
 from DfiiBridge import VirtuosoSessionManager
 from DfiiBridgeCore import Session
-from DfiiBridgeServer import SessionMaker, DfiiBridgeServerNotStartedException, TimeoutException, skill
-from helpers import MockedProcess
+from DfiiBridgeServer.session_maker import (
+    DfiiBridgeServerNotStartedException, SessionMaker, TimeoutException)
 
+from helpers import MockedProcess
+from traceability_report import verifies_tickets
+
+skill = pkg_resources.resource_filename("DfiiBridgeServer", "dfiiBridge.il")
 
 @mock.patch("subprocess.Popen")
 def test_creating_virtuoso_session(mock_subprocess_popen, verifies_tickets):

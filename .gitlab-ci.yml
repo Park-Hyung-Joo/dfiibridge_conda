@@ -1,0 +1,28 @@
+image: python:latest
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+
+stages:          # List of stages for jobs, and their order of execution
+  - test
+
+prepare-job:
+  stage: test
+  script:
+    - apt-get update -qq
+    - apt-get install -y libzmq3-dev swig cmake gcc python3-dev libgtest-dev libgmock-dev
+    - pip install tox
+    - tox
+  artifacts:
+    when: always
+    paths:
+      - test.xml
+      - build/cpptest.xml
+      - coverage.xml
+    reports:
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage.xml
+      junit:
+        - test.xml
+        - build/cpptest.xml
