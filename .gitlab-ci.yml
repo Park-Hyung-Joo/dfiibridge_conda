@@ -3,7 +3,7 @@ image: python:latest
 variables:
   PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
 
-stages:          # List of stages for jobs, and their order of execution
+stages: # List of stages for jobs, and their order of execution
   - test
 
 prepare-job:
@@ -17,7 +17,7 @@ prepare-job:
     when: always
     paths:
       - test.xml
-      - build/cpptest.xml
+      - cpptest.xml
       - coverage.xml
     reports:
       coverage_report:
@@ -25,4 +25,4 @@ prepare-job:
         path: coverage.xml
       junit:
         - test.xml
-        - build/cpptest.xml
+        - cpptest.xml

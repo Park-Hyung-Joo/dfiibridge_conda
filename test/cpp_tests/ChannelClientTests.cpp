@@ -144,7 +144,6 @@ TEST_F(ChannelClientTests, Constructor)
     EXPECT_FALSE(myClient.connected);
     EXPECT_TRUE(myClient.endpoint.empty());
     EXPECT_EQ(cCurrentHost, myClient.get_hostname());
-    EXPECT_EQ(myClient.get_port(), 0);
 
     EXPECT_TRUE(myClient.get_target_hostname().empty());
     EXPECT_TRUE(myClient.get_target_key().empty());

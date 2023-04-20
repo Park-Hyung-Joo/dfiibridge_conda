@@ -18,3 +18,5 @@ ext_packages
 test.xml
 coverage.xml
 .coverage
+ifx*
+vih*/

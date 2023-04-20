@@ -5,10 +5,10 @@
 
 using SessionTests = DfiiBrigdeTestFixture;
 
-TEST(SessionTests, DefaultConstructor) 
+TEST(SessionTests, DefaultConstructor)
 {
    Session aSession;
-   
+
    EXPECT_TRUE(aSession.key.empty());
    EXPECT_TRUE(aSession.hostname.empty());
    EXPECT_TRUE(aSession.userdata.empty());
@@ -16,23 +16,23 @@ TEST(SessionTests, DefaultConstructor)
    EXPECT_EQ(-1, aSession.port);
 }
 
-TEST(SessionTests, Constructor) 
+TEST(SessionTests, Constructor)
 {
    {
         // user data and version are optional
         Session aSession("myHost", 4711, "ourKey");
-        
+
         EXPECT_EQ("ourKey", aSession.key);
         EXPECT_EQ("myHost", aSession.hostname);
         EXPECT_EQ(4711, aSession.port);
-        EXPECT_EQ("0.4.0", aSession.version);
+        EXPECT_EQ("1.0.0", aSession.version);
         EXPECT_TRUE(aSession.userdata.empty());
    }
 
    {
-        Session aSession("myHost", 4711, "ourKey", "myVersion", 
+        Session aSession("myHost", 4711, "ourKey", "myVersion",
             {{"userKey", "userData"},{"globalKey", "globalData"} } );
-    
+
         EXPECT_EQ("ourKey", aSession.key);
         EXPECT_EQ("myHost", aSession.hostname);
         EXPECT_EQ("myVersion", aSession.version);
@@ -43,7 +43,7 @@ TEST(SessionTests, Constructor)
    }
 }
 
-TEST(SessionTests, Operators) 
+TEST(SessionTests, Operators)
 {
     Session aSession("myHost", 2022, "ourKey", "myVersion",
                      {{"userKey", "userData"}, {"globalKey", "globalData"}});
@@ -85,7 +85,7 @@ TEST(SessionTests, FromStringThrowsExpection)
         nlohmann::json myJson;
         // no required keyword "hostname"
         EXPECT_THROW(Session::from_string(myJson.dump()), std::runtime_error);
-        
+
     }
 
     {

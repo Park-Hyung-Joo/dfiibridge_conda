@@ -26,6 +26,8 @@ TEST_F(DfiiBridgeServerTests, DefaultConstructor)
     EXPECT_THAT(myServer.get_session_file_path(), StartsWith(userHomePath.string()));
     EXPECT_THAT(myServer.get_session_file_path(), HasSubstr(cCurrentHost));
     EXPECT_TRUE(myServer.get_session().userdata.empty());
+
+    EXPECT_EQ(-1, myServer.get_session().port);
 }
 
 
@@ -38,6 +40,7 @@ TEST_F(DfiiBridgeServerTests, ConstructorWithUserData)
     DfiiBridgeServer myServer(myData);
 
     EXPECT_NE(nullptr, myServer.get_session_manager());
+    EXPECT_GE(myServer.get_port(), 1);
     EXPECT_EQ(cCurrentHost, myServer.get_hostname());
     auto usrData = myServer.get_session().userdata;
 
@@ -185,6 +188,9 @@ TEST_F(DfiiBridgeServerTests, PingPong)
 
     EXPECT_NO_THROW(target_server.listen_async());
     EXPECT_NO_THROW(origin_server.listen_async());
+
+    EXPECT_GE(target_server.get_port(), 1);
+
     std::this_thread::sleep_for(std::chrono::milliseconds(200));
     DfiiBridgeClient aClient;
 

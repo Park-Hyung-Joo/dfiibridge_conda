@@ -55,7 +55,7 @@ TEST_F(DfiiBridgeClientTests, Execute_ErrorHandling)
     // a function, which sin't registered in the server yet.
     EXPECT_NO_THROW(results = aClient.execute("notRegistered"));
     EXPECT_EQ(size_t(1), results.size());
-    EXPECT_EQ("Requested function \"notRegistered\" is not defined/registered!", results[0]);
+    EXPECT_EQ("failure Requested function \"notRegistered\" is not defined/registered!", results[0]);
 }
 
 TEST_F(DfiiBridgeClientTests, Execute_WithReply)

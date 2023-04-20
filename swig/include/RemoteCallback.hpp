@@ -5,12 +5,16 @@
 class DfiiBridgeClient;
 
 /**
- Functor for executing remote callback. We can not use function pointers
- here since it is not allowed by SWIG.
-**/
+ * @brief Functor for executing remote callback.
+ *        The callback can be implemented as a plain C++ or python class.
+ **/
 class RemoteCallback
 {
 public:
     virtual std::string callback(DfiiBridgeClient* ws, ExecArgumentVector args) = 0;
+
+    /**
+     * @brief The default generated destructor.
+     */
     virtual ~RemoteCallback(){};
 };

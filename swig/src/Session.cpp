@@ -1,7 +1,7 @@
 #include "Session.hpp"
 
 Session::Session()
-: port(-1), hostname(), key(), version(DFIIBRIDGE_VERSION), userdata({}), valid(true)
+: port(-1), hostname(), key(), version(DFIIBRIDGE_VERSION), userdata({}), valid(false) // not valid since port is not set
 {}
 
 Session::Session(bool invalid): valid(false) {};
@@ -70,12 +70,12 @@ Session Session::from_string(const std::string& json)
     if(!j.contains("key"))
         throw std::runtime_error("Key is not defined in json string.");
 
-    Session S{j["hostname"], j["port"], j["key"], version};
+    Session new_session{j["hostname"], j["port"], j["key"], version};
 
     if(j.contains("userdata"))
-        S.set_userdata(j["userdata"]);
+        new_session.set_userdata(j["userdata"]);
 
-    return S;
+    return new_session;
 }
 
 nlohmann::json Session::get_json() const

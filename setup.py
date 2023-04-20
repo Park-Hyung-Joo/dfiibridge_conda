@@ -2,26 +2,19 @@
 # -*- coding:utf-8 -*-
 
 """Setup this SWIG library."""
-from glob import glob
-from pathlib import Path
-import runpy
 import os
-import sys
 import re
-import tarfile
 import shutil
 import subprocess
-from signal import pthread_kill
-from urllib.request import urlopen
-import shutil
 
 from setuptools import Extension, setup
 from setuptools.command.build_py import build_py
 from setuptools.command.install import install
+from setuptools.command.egg_info import egg_info
 
 STD_EXT = Extension(
-    name='_DfiiBridgeCore',
-    swig_opts=['-c++', '-Iswig/include', '-threads'],
+    name='_dfiibridge_core',
+    swig_opts=['-c++', '-Iswig/include', '-threads', '-py3'],
     sources=[
         'swig/src/DfiiBridgeServer.cpp',
         'swig/src/Channel.cpp',
@@ -37,17 +30,21 @@ STD_EXT = Extension(
         'swig/include',
     ],
     extra_compile_args=['-std=c++17'],
-    libraries = ['stdc++fs' ,'rt', 'pthread']
+    libraries = ['stdc++fs', 'rt', 'pthread']
 )
 
 
 
-# Build extensions before python modules,
-# or the generated SWIG python files will be missing.
+"""
+Build extensions before python modules, or the generated SWIG python files will be missing.
+"""
 class BuildPy(build_py):
 
     def setup_libzmq(self):
-     
+        """
+        Add libzmq to the list of needed link libraries
+        """
+
         libs_stdout = subprocess.run(["gcc", "-lzmq"], stderr=subprocess.PIPE).stderr
 
         if "cannot find -lzmq" in libs_stdout.decode():
@@ -56,7 +53,10 @@ class BuildPy(build_py):
         print("Libzmq is already installed. I'll link to it.")
         STD_EXT.libraries += ["zmq"]
 
-    def setup_swig(self):
+    def verify_swig_version(self):
+        """
+        Verify that the required SSIG version 4 is available.
+        """
         stdout_swig_version = subprocess.check_output(["swig", "-version"])
         swig_version = re.findall(r"(\d+)\.(\d+)\.(\d+)", stdout_swig_version.decode())
         if swig_version:
@@ -67,7 +67,7 @@ class BuildPy(build_py):
 
     def run(self):
         self.setup_libzmq()
-        self.setup_swig()	
+        self.verify_swig_version()
         self.run_command('build_ext')
         super(build_py, self).run()
 
@@ -82,9 +82,26 @@ class PostInstallCommand(install):
     def run(self):
         print(f"Copy the SWIG generated python file to {self.install_libbase}")
         install.run(self)
-        shutil.copyfile("swig/src/DfiiBridgeCore.py", os.path.join(self.install_libbase, "DfiiBridgeCore.py"))
+        shutil.copyfile("swig/src/dfiibridge_core.py", os.path.join(self.install_libbase, "dfiibridge_core.py"))
+
+class egg_info_ex(egg_info):
+    """
+    Includes license file into `.egg-info` folder.
+    SRC: https://stackoverflow.com/questions/9977889/how-to-include-license-file-in-setup-py-script
+    """
+
+    def run(self):
+        # don't duplicate license into `.egg-info` when building a distribution
+        if not self.distribution.have_run.get('install', True):
+            # `install` command is in progress, copy license
+            self.mkpath(self.egg_info)
+            self.copy_file('LICENSE', self.egg_info)
+
+        egg_info.run(self)
 
 setup(
     ext_modules=[STD_EXT],
-    cmdclass={'build_py': BuildPy , 'install': PostInstallCommand}
+    cmdclass={'build_py': BuildPy , 'install': PostInstallCommand, 'egg_info': egg_info_ex},
+    license_files = ('LICENSE',),
+    license = 'GPL3',
 )

@@ -1,6 +1,5 @@
-# DfiiBridge
-
-ATTENTION: This is an alpha version. Any feedback is welcome.
+DfiiBridge
+==========
 
 This tool provides a Python based server that enables you to connect to your Virtuoso sessions and control it remotely using SKILL and Python commands.
 It is based on the public SKILL bridge (https://github.com/unihd-cag/skillbridge).
@@ -9,47 +8,44 @@ But there has been some major changes:
 - Authentication added
 - Improved session management (multiple hosts, search and filtering options)
 - Keep Cadence camel case naming
-- Introduced c++ SWIG to support other languages than Python (currently only Python is compiled)
+- Introduced c++ SWIG to support other languages than Python (currently only perl is available as well)
 - Improved logging
-- Added reverse communication channel (calling Python methods from Skill) (will be added soon)
+- Added reverse communication channel (calling Python methods from Skill)
 
-## Installation
+Installation
+------------
 
 Prerequisits:
 
-- cmake 3.14 
+- cmake 3.14
 - gcc >=10.3
+- libzmq
+- swig
 
 To run the component tests, just call:
 ```
 tox
 ```
-All tests in the subdirectory test are executed and must pass.
 
-Verify that the DfiiBridge is installed:
-```
-pip list | grep DfiiBridge
-```
+This command creates a new virtual python environment and installs the DfiiBdrige there.
 
-You can verify your installation when you execute the following python commands:open the python interpreter and 
+Getting started
+---------------
+
+Start Virtuoso.
+Load the `dfiiBridgeClient.il`, `dfiiBridgeServer.il` and `dfiiBridgeUtils.il` in the CIW.
+To start the Virtuoso server call:
 ```
-python -c "import DfiiBridgeCore; csm = DfiiBridgeCore.CoreSessionManager(); print(csm.get_root_directory())"
-```
-Should get an output like this
-```
-/home/user/.dfiiBridge
+DfiiBridge_startServer()
 ```
 
-## Getting started
+To connect to the Virtuoso session and get the workspace object, open a terminal inside of Virtuoso
+and call the following python commands:
 
-To start a Virtuoso session and get the workspace object call the following:
-
-``` python
-from DfiiBridge import VirtuosoSessionManager
+```
+from dfiibridge import VirtuosoSessionManager
 
 vm = VirtuosoSessionManager()
-ws = vm.create_virtuoso_workspace()
+ws = vm.get_workspace()
 ws.skill.println("Hello World")
 ```
-
-Virtuoso should come up, the server should be started via the `-replay` option and a Workspace instance is returned.

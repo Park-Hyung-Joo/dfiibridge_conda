@@ -1,61 +1,97 @@
 #include <iostream>
 #include <thread>
 #include <zmq.hpp>
+#include <sys/types.h>
+#include <unistd.h>
 
+#include "globals.hpp"
 #include "ChannelServer.hpp"
 #include "DfiiBridgeClient.hpp"
 #include "DfiiBridgeServer.hpp"
 
 
+std::string InfoRemoteCallback::callback(DfiiBridgeClient* ws, ExecArgumentVector args)
+{
+    pid_t pid = getpid();
+    return std::string("\"DfiiBridge Server running on pid ")+std::to_string(pid)+"\"";
+}
+
+ExitRemoteCallback::ExitRemoteCallback(DfiiBridgeServer* server) : server(server){};
+
+std::string ExitRemoteCallback::callback(DfiiBridgeClient* ws, ExecArgumentVector args)
+{
+    server->stop();
+    return "\"\""; // Empty string means success here -> can be evaluated in all languages
+}
+
+
 DfiiBridgeServer::DfiiBridgeServer()
-: DfiiBridgeServer(CoreSessionManager{})
-{}
+: DfiiBridgeServer(CoreSessionManager{}, UserDataMap{})
+{
+    CORE_LOGINFO("Created Server instance general core session manager and empty user datamap");
+}
 
 DfiiBridgeServer::DfiiBridgeServer(const UserDataMap& userdata)
 : DfiiBridgeServer(CoreSessionManager{}, userdata)
 {
+    CORE_LOGINFO("Created Server instance general core session manager but with userdata");
 }
 
 DfiiBridgeServer::DfiiBridgeServer(const CoreSessionManager& csm, const UserDataMap& userdata):
     DfiiBridgeCore(csm),
-    channel(new ChannelServer),
+    channel(),
     thread(nullptr),
     host_session(),
     known_functions(),
-    listening(false)
+    listening(false),
+    exit_callback(this),
+    info_callback()
 {
+    CORE_LOGINFO("Trying to bind to free port");
     bind_free_port();
+    CORE_LOGINFO("Setting userdata");
     host_session.set_userdata(userdata);
+
+    // Register two default callback functions
+    register_function(EXIT_CALLBACK_NAME, &exit_callback); // exit the server
+    register_function(INFO_CALLBACK_NAME, &info_callback); // print pid of server
 }
 
 DfiiBridgeServer::~DfiiBridgeServer()
 {
+    logDebug("Destruction of server started");
+    stop();
+
     // destroy the json file
-    session_manager.delete_session_file(host_session);
+    if(!session_manager.delete_session_file(host_session))
+        logDebug("Session file coult not be deleted.");
 
-    if(thread != nullptr)
-    {
-        stop();
-        delete thread;
-    }
-
-    delete channel;
+    logDebug("Server instance destroyed");
 }
 
 std::string DfiiBridgeServer::get_session_file_path() const
 {
-    return session_manager.get_session_file_path(channel->get_hostname(), channel->get_port(), false);
+    return session_manager.get_session_file_path(channel.get_hostname(), channel.get_port(), false);
 }
 
 void DfiiBridgeServer::stop()
 {
+    if(!listening)
+        return; // It is not running -> nothing to be done
+
     listening = false; // stop the server
     if(thread != nullptr)
     {
         thread->join();
+        delete thread;
+        thread = nullptr;
     }
 }
 
+void DfiiBridgeServer::set_userdata(const UserDataMap& userdata)
+{
+    host_session.set_userdata(userdata);
+}
 
 const Session& DfiiBridgeServer::get_session() const
 {
@@ -65,14 +101,18 @@ const Session& DfiiBridgeServer::get_session() const
 
 void DfiiBridgeServer::bind_free_port()
 {
-    channel->bind_free_port();
-    bound = true;
+    channel.bind_free_port();
+}
+
+bool DfiiBridgeServer::is_listening() const
+{
+    return listening;
 }
 
 /**
  * Start a server and listen from requests from Virtuoso or other programs
  */
-void DfiiBridgeServer::listen(int timeout)
+void DfiiBridgeServer::listen()
 {
     if(listening)
     {
@@ -82,33 +122,36 @@ void DfiiBridgeServer::listen(int timeout)
 
     logDebug("Setting the host session configuration for server..");
 
-    host_session.hostname = channel->get_hostname();
-    host_session.port = channel->get_port();
+    host_session.hostname = channel.get_hostname();
+    host_session.port = channel.get_port();
     host_session.key = gen_random_key(KEY_LENGTH);
+    host_session.valid = true;
     session_manager.write_as_json(host_session);
 
     while(listening)
     {
         // read the received message from host socket.
-        logDebug("Listening for a new request...");
+        //logDebug(std::string("Listening for a new request (")+host_session.hostname+":"+std::to_string(host_session.port)+")...");
         std::string msg = "";
         try
         {
-            msg = channel->recv_string(timeout);
+            msg = channel.recv_string(1000);
+        }catch(const ChannelTimeoutReceive& e)
+        {
+            continue; // just try again in case of a timeout
         }
         catch(const std::exception& e)
         {
-            logWarning(e.what());
+            logError(e.what());
             break;
         }
-
 
         if(msg.empty())
         {
             logDebug("Received nothing (empty string)... try again...");
+            channel.send_string("failure Received an empty string", zmq::send_flags::dontwait);
             continue;
         }
-
 
         logDebug("Handling the request: " + msg);
         // parse the payload
@@ -121,7 +164,7 @@ void DfiiBridgeServer::listen(int timeout)
         if(!payload["request_reply"])
         {
             logDebug("Sending the response to the client: " + answ);
-            channel->send_string(answ.c_str(), zmq::send_flags::dontwait);
+            channel.send_string(answ.c_str(), zmq::send_flags::dontwait);
         }
 
         try
@@ -132,13 +175,13 @@ void DfiiBridgeServer::listen(int timeout)
         {
             logError("handle_one_request failed");
             logError(exp.what());
-            channel->send_string(exp.what(), zmq::send_flags::dontwait);
+            channel.send_string((std::string("failure ")+exp.what()).c_str(), zmq::send_flags::dontwait);
             continue;
         }
         catch(...)
         {
             logError("handle_one_request failed with unknown expection!");
-            channel->send_string("handle_one_request failed with unknown expection", zmq::send_flags::dontwait);
+            channel.send_string("failure handle_one_request failed with unknown expection", zmq::send_flags::dontwait);
             continue;
         }
 
@@ -148,9 +191,12 @@ void DfiiBridgeServer::listen(int timeout)
         if(payload["request_reply"])
         {
             logDebug("Sending the response to the client: " + answ);
-            channel->send_string(answ.c_str(), zmq::send_flags::dontwait);
+            channel.send_string(answ.c_str(), zmq::send_flags::dontwait);
         }
     }
+
+    listening = false;
+    logDebug("Listening stopped");
 }
 
 /**
@@ -158,16 +204,11 @@ void DfiiBridgeServer::listen(int timeout)
  */
 void DfiiBridgeServer::listen_async()
 {
-    if(thread != nullptr)
-    {
-        delete thread;
-    }
-    thread = new std::thread(&DfiiBridgeServer::listen, this, 3000);
+    stop();
+    logDebug("Starting async server");
+    thread = new std::thread(&DfiiBridgeServer::listen, this);
 }
 
-/*
-* Generate random key for the session
-*/
 std::string DfiiBridgeServer::gen_random_key(int len) const
 {
     std::string s;
@@ -228,7 +269,9 @@ std::string DfiiBridgeServer::handle_one_request(const nlohmann::json& payload)
 
     // Copy loggers of server to client
     for (const auto& cb : loggerCallbacks)
+    {
         client.register_logging_function(cb);
+    }
 
     auto target_session = session_manager.get_session(payload["origin_hostname"], payload["origin_port"], false);
     client.connect_to_endpoint(target_session); // Add the sender as endpoint
@@ -262,10 +305,10 @@ void DfiiBridgeServer::register_function(const std::string& name, RemoteCallback
 
 std::string DfiiBridgeServer::get_hostname() const
 {
-    return channel->get_hostname();
+    return channel.get_hostname();
 }
 
 int DfiiBridgeServer::get_port() const
 {
-    return channel->get_port();
+    return channel.get_port();
 }

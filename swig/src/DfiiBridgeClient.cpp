@@ -6,11 +6,24 @@
 namespace fs = std::filesystem;
 
 DfiiBridgeClient::DfiiBridgeClient()
-: origin_session(false)
-{}
+: DfiiBridgeCore(), origin_session(false)
+{
+    CORE_LOGINFO("Initialize DfiiBridgeClient without a core session manager");
+}
+
+DfiiBridgeClient::DfiiBridgeClient(const std::string& root_path) : DfiiBridgeCore(CoreSessionManager{root_path})
+{
+    CORE_LOGINFO("Initialize DfiiBridgeClient with a root path: " << root_path);
+}
+
+DfiiBridgeClient::DfiiBridgeClient(const CoreSessionManager& csm) : DfiiBridgeCore(csm)
+{
+    CORE_LOGINFO("Initialize DfiiBridgeClient with a core session manager");
+}
 
 DfiiBridgeClient::~DfiiBridgeClient()
 {
+    CORE_LOGINFO("DfiiBridgeClient destroyed. All endpoint instances will be destroyed too!");
     clear_endpoints();
 }
 
@@ -36,12 +49,11 @@ void DfiiBridgeClient::connect_to_endpoint(const Session& session)
         ch->set_target_session(session);
         ch->connect();
     }
-    catch(...)
+    catch(const std::exception& e)
     {
         delete ch;
         this->session_manager.delete_session_file(session);
-        logError("Cannot connect... giving up. Deleting session file.");
-        return;
+        throw std::runtime_error(std::string("Cannot connect... giving up (")+e.what()+"). Deleting session file.");
     }
     logDebug("Connect to endpoint done");
     client_channels.push_back(ch);
@@ -80,7 +92,8 @@ std::vector<Session> DfiiBridgeClient::get_connected_sessions() const
  */
 ExecResultVector DfiiBridgeClient::execute(const std::string &function_name,
                                                 const ExecArgumentVector &args,
-                                                bool request_reply, int timeout)
+                                                bool request_reply,
+                                                int timeout)
 {
     logDebug("Execute function \"" + function_name + "\"");
 
@@ -114,9 +127,9 @@ ExecResultVector DfiiBridgeClient::execute(const std::string &function_name,
         logDebug("Sending payload:\n" + payload.dump(1));
         logDebug("Target: " + t_channel->get_target_hostname() + ":" + std::to_string(t_channel->get_target_port()));
 
-        t_channel->send_string(payload.dump().c_str());
+        t_channel->send_string(payload.dump().c_str(), zmq::send_flags::none, timeout);
 
-        logDebug("Sending payload done");
+        logDebug("Sending payload done. Now start waiting for an answer from the server.");
 
         // append the response to the results.
         const auto answ = t_channel->recv_string(timeout);

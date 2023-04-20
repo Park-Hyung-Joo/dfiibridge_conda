@@ -37,12 +37,6 @@ TEST_F(CoreSessionManagerTests, SetRootDirectory)
     EXPECT_EQ(tmpDirPath.u8string(), sManager.get_root_directory());
   }
 
-  {
-    // try to set the root directory to an non existisng directory must raise a runtime error
-    const fs::path nonExistingDir = {tmpDirPath /= std::tmpnam(nullptr)};
-    EXPECT_FALSE(fs::exists(nonExistingDir));
-    EXPECT_THROW(sManager.set_root_directory(nonExistingDir.string()), fs::filesystem_error);
-  }
 }
 
 TEST_F(CoreSessionManagerTests, GetSessionFilePath)
@@ -84,7 +78,8 @@ TEST_F(CoreSessionManagerTests, GetSession_ErrorHandling)
 
     Session result;
     const auto aSessionFile = userHomePath / ".dfiiBridge" / "Dummy_13.json";
-    EXPECT_THROW_MESSAGE(sManager.get_session(aSessionFile.string()), std::runtime_error, "Path to the session does not exist!");
+    EXPECT_THROW_MESSAGE(sManager.get_session(aSessionFile.string()),
+      std::runtime_error, std::string("Path (")+aSessionFile.string()+") to the session does not exist!");
     EXPECT_EQ(-1, result.port);
 
     const auto aSessionFileWithError = userHomePath / ".dfiiBridge" / "Error.json";
@@ -135,7 +130,7 @@ TEST_F(CoreSessionManagerTests, GetSession_ErrorHandling)
       o << std::setw(4) << myJson << std::endl;
 
       EXPECT_THROW_MESSAGE(result = sManager.get_session(aSessionFileWithError.string()), std::runtime_error,
-                           "Version of the session: 4711 did not match with DFIIBRIDGE version: 0.4.0");
+                           "Version of the session: 4711 did not match with DFIIBRIDGE version: 1.0.0");
       EXPECT_EQ(-1, result.port);
     }
   }

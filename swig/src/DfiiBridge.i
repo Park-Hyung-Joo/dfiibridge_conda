@@ -1,11 +1,14 @@
 // DfiiBridge.i
-%module(directors="1") DfiiBridgeCore
+%module(directors="1") dfiibridge_core
 %{
 #include "LoggingCallback.hpp"
 #include "DfiiBridgeClient.hpp"
 #include "DfiiBridgeServer.hpp"
 #include "CoreSessionManager.hpp"
 #include "globals.hpp"
+#include "ChannelClient.hpp"
+#include "Channel.hpp"
+#include "ChannelServer.hpp"
 #include "ChannelClient.hpp"
 #include <nlohmann/json.hpp>
 %}
@@ -19,10 +22,12 @@
 %exception {
   try {
     $action
+  }catch(const std::invalid_argument& e){
+    SWIG_exception(SWIG_TypeError, (std::string("$name: ")+e.what()).c_str());
   } catch(const std::exception& e) {
-    SWIG_exception(SWIG_RuntimeError, e.what());
+    SWIG_exception(SWIG_RuntimeError, (std::string("$name: ")+e.what()).c_str());
   } catch(...) {
-    SWIG_exception(SWIG_UnknownError, "");
+    SWIG_exception(SWIG_UnknownError, "Unknown exception when $name was called");
   }
 }
 
