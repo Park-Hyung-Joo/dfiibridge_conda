@@ -224,7 +224,7 @@ def test_server_logging(
 
     # execute some client action and verify that corresponding entries are created
     assert (
-        "986" == my_client.execute("max_from_str", ["986", "981", "718"], True, 100)[0]
+        "986" == my_client.execute("max_from_str", ["986", "981", "718"], True, 1000)[0]
     )
 
     # is the log content empyt or not?

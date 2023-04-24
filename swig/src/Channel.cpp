@@ -68,7 +68,10 @@ std::string Channel::recv_string(int timeout_ms, zmq::recv_flags flags)
     const auto result = socket.recv(message, flags); // blocking
     if (!result)
     {
-        throw ChannelTimeoutReceive("Socket can't receive data of the other endpoint");
+        throw ChannelTimeoutReceive(
+            std::string("Socket can't receive data of the other endpoint. Probably because of timeout. Error ID:") 
+            + zmq_strerror(errno)
+        );
     }
     CORE_LOGINFO("Has received a message..." + message.to_string());
     return message.to_string();

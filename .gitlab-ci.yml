@@ -9,10 +9,12 @@ stages: # List of stages for jobs, and their order of execution
 prepare-job:
   stage: test
   script:
+    - ulimit -a
     - apt-get update -qq
-    - apt-get install -y libzmq3-dev swig cmake gcc python3-dev libgtest-dev libgmock-dev
+    - apt-get install -y libzmq3-dev swig cmake gcc python3-dev libgtest-dev libgmock-dev perl libperl-dev
+    - perl -v
     - pip install tox
-    - tox
+    - tox -r
   artifacts:
     when: always
     paths:
