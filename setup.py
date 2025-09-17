@@ -12,6 +12,11 @@ from setuptools.command.build_py import build_py
 from setuptools.command.install import install
 from setuptools.command.egg_info import egg_info
 
+# ### MODIFIED ###
+# Get lib directory path of Conda ENV.
+# Use '' if UNDEFINED CONDA_PREFIX ENV_VAR.
+conda_lib_dir = os.path.join(os.environ.get('CONDA_PREFIX', ''), 'lib')
+
 STD_EXT = Extension(
     name='_dfiibridge_core',
     swig_opts=['-c++', '-Iswig/include', '-threads', '-py3'],
@@ -30,7 +35,11 @@ STD_EXT = Extension(
         'swig/include',
     ],
     extra_compile_args=['-std=c++17'],
-    libraries = ['stdc++fs', 'rt', 'pthread']
+    libraries = ['stdc++fs', 'rt', 'pthread'],
+    # ### MODIFIED ###
+    # Add Conda lib path to library_dirs.
+    # To make linker find the target library in this path.
+    library_dirs = [conda_lib_dir]
 )
 
 
@@ -44,14 +53,21 @@ class BuildPy(build_py):
         """
         Add libzmq to the list of needed link libraries
         """
+        # ### MODIFIED ###
+        # gcc를 직접 호출하는 대신, setuptools의 빌드 프로세스가
+        # 라이브러리를 찾도록 맡깁니다. 라이브러리 경로(library_dirs)는
+        # 위에서 이미 Extension에 추가했습니다.
+        # 이제 zmq 라이브러리를 링크 목록에 추가하기만 하면 됩니다.
+        print("Adding libzmq to the link libraries.")
+        STD_EXT.libraries.append("zmq")
 
-        libs_stdout = subprocess.run(["gcc", "-lzmq"], stderr=subprocess.PIPE).stderr
+        # libs_stdout = subprocess.run(["gcc", "-lzmq"], stderr=subprocess.PIPE).stderr
 
-        if "cannot find -lzmq" in libs_stdout.decode():
-            raise Exception("Libzmq is not present on your system. Please install it.")
+        # if "cannot find -lzmq" in libs_stdout.decode():
+        #     raise Exception("Libzmq is not present on your system. Please install it.")
 
-        print("Libzmq is already installed. I'll link to it.")
-        STD_EXT.libraries += ["zmq"]
+        # print("Libzmq is already installed. I'll link to it.")
+        # STD_EXT.libraries += ["zmq"]
 
     def verify_swig_version(self):
         """
@@ -59,10 +75,13 @@ class BuildPy(build_py):
         """
         stdout_swig_version = subprocess.check_output(["swig", "-version"])
         swig_version = re.findall(r"(\d+)\.(\d+)\.(\d+)", stdout_swig_version.decode())
-        if swig_version:
-            if swig_version[0][0]!="4":
-                raise Exception(f"The swig version {swig_version} that is installed is too old")
-                # we need a new version of swig!
+        try:
+            if swig_version:
+                if swig_version[0][0]!="4":
+                    raise Exception(f"The swig version {swig_version} that is installed is too old")
+                    # we need a new version of swig!
+        except FileNotFoundError:
+            raise Exception("SWIG is not installed or not in your PATH. Please install SWIG version 4 or higher.")
 
 
     def run(self):
@@ -82,7 +101,13 @@ class PostInstallCommand(install):
     def run(self):
         print(f"Copy the SWIG generated python file to {self.install_libbase}")
         install.run(self)
-        shutil.copyfile("swig/src/dfiibridge_core.py", os.path.join(self.install_libbase, "dfiibridge_core.py"))
+        # INSERTED START: modify path to copy generated files in the build directory 
+        build_dir = os.path.join(self.build_lib, 'swig', 'src')
+        if not os.path.isdir(build_dir):
+             build_dir = "swig/src" # Fallback for some scenarios
+        # INSERTED END
+        shutil.copyfile(os.path.join(build_dir, "dfiibridge_core.py"), os.path.join(self.install_libbase, "dfiibridge_core.py"))
+        # shutil.copyfile("swig/src/dfiibridge_core.py", os.path.join(self.install_libbase, "dfiibridge_core.py"))
 
 class egg_info_ex(egg_info):
     """
